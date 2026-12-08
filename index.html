@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Dota Meta</title>
+<script async src="https://telegram.org/js/telegram-web-app.js" onload="Telegram.WebApp.ready();Telegram.WebApp.expand()"></script>
+<style>
+:root{--bg:#0b0d17;--card:#171a2b;--line:#272b45;--text:#eef0ff;--mute:#8b90b3;--a:#ff4d6d;--b:#8b5cf6}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:radial-gradient(circle at 20% 0,#2a1648,var(--bg) 55%) fixed;color:var(--text);font:15px -apple-system,system-ui,sans-serif;padding:16px 14px calc(90px + env(safe-area-inset-bottom))}
+h1{font-size:28px;font-weight:800;background:linear-gradient(90deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--mute);margin:2px 0 14px;font-size:13px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:99px;padding:8px 14px;font:inherit;font-size:13px;text-transform:capitalize}
+.chip.on{background:linear-gradient(90deg,var(--a),var(--b));border-color:transparent;color:#fff;font-weight:700}
+input{width:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;color:var(--text);padding:12px 14px;font-size:16px;margin-bottom:10px;outline:none}
+input:focus{border-color:var(--b)}
+.row{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 12px 8px 8px;margin-bottom:8px;animation:in .25s ease both}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.row img{width:68px;height:40px;object-fit:cover;border-radius:10px}
+.name{flex:1;min-width:0;font-weight:700}
+.name small{display:block;color:var(--mute);font-weight:400;font-size:12px}
+.wr{font-weight:800;font-size:16px}
+.g{color:#34e39a}.y{color:#ffd24d}.r{color:#ff5c72}
+.big{width:100%;border-radius:18px;margin-bottom:10px}
+.msg{color:var(--mute);text-align:center;padding:30px 10px}
+nav{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;background:rgba(23,26,43,.92);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:20px;padding:6px}
+nav button{flex:1;background:none;border:0;color:var(--mute);font:inherit;font-size:12px;padding:8px 0;border-radius:14px}
+nav button.on{background:var(--line);color:#fff}
+nav span{display:block;font-size:20px}
+</style>
+</head>
+<body>
+<h1>Dota Meta</h1>
+<div class="sub">Статистика OpenDota</div>
+<div id="top"></div>
+<div id="list"><div class="msg">Загружаю героев…</div></div>
+<nav>
+  <button data-tab="meta" class="on"><span>🔥</span>Мета</button>
+  <button data-tab="pick"><span>🎯</span>Пик</button>
+  <button data-tab="counter"><span>⚔️</span>Контрпик</button>
+  <button data-tab="hero"><span>🔍</span>Герои</button>
+</nav>
+<script>
+const API='https://api.opendota.com/api', CDN='https://cdn.cloudflare.steamstatic.com';
+const RANKS=['herald','guardian','crusader','archon','legend','ancient','divine','immortal'];
+const ROLES=['Carry','Support','Nuker','Disabler','Initiator','Durable','Escape','Pusher'];
+const $=s=>document.querySelector(s);
+const state={tab:'meta',rank:'all',role:'Carry',enemies:[],query:'',hero:null};
+const matchups={};
+let heroes=[], turn=0;
+
+const img=h=>h.img.startsWith('http')?h.img:CDN+h.img;
+const color=p=>p>=52?'g':p>=48?'y':'r';
+
+function ranking(rank){
+  const key=rank==='all'?'pub':rank==='pro'?'pro':RANKS.indexOf(rank)+1;
+  const matches=heroes.reduce((s,h)=>s+(h[key+'_pick']||0),0)/10;
+  return heroes.map(h=>{const p=h[key+'_pick']||0;
+      return {h,wr:p?100*(h[key+'_win']||0)/p:0,pr:matches?100*p/matches:0}})
+    .filter(x=>x.pr>=2).sort((a,b)=>b.wr-a.wr);
+}
+
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+
+function row(h,title,note,value,onclick){
+  const d=el('div','row'), i=el('img'), n=el('div','name',title);
+  i.src=img(h); i.alt=''; i.loading='lazy';
+  n.append(el('small','',note)); d.append(i,n);
+  if(value!=null) d.append(el('div','wr '+color(value),value.toFixed(1)+'%'));
+  if(onclick) d.onclick=onclick;
+  return d;
+}
+
+function chips(items,current,onpick){
+  const box=el('div','chips');
+  items.forEach(v=>{const b=el('button','chip'+(v===current?' on':''),v==='all'?'все':v);
+    b.onclick=()=>{onpick(v);render()};box.append(b)});
+  return box;
+}
+
+const message=t=>$('#list').replaceChildren(el('div','msg',t));
+
+function showRanking(rows){
+  const medals=['🥇 ','🥈 ','🥉 '];
+  if(!rows.length) return message('Нет данных');
+  $('#list').replaceChildren(...rows.map((x,i)=>
+    row(x.h,(medals[i]||(i+1)+'. ')+x.h.localized_name,'пикрейт '+x.pr.toFixed(1)+'%',x.wr)));
+}
+
+function search(placeholder,onchange){
+  const i=el('input'); i.placeholder=placeholder; i.value=state.query;
+  i.oninput=()=>{state.query=i.value;onchange()};
+  return i;
+}
+
+const found=()=>heroes.filter(h=>h.localized_name.toLowerCase().includes(state.query.toLowerCase()))
+  .sort((a,b)=>a.localized_name.localeCompare(b.localized_name));
+
+async function showCounters(){
+  const my=++turn;
+  if(!state.enemies.length) return;
+  const box=$('#result'); box.replaceChildren(el('div','msg','Считаю…'));
+  try{
+    const tables=await Promise.all(state.enemies.map(async id=>{
+      if(!matchups[id]){const r=await fetch(`${API}/heroes/${id}/matchups`);
+        if(!r.ok) throw 0; matchups[id]=await r.json()}
+      return new Map(matchups[id].map(m=>[m.hero_id,m]));
+    }));
+    if(my!==turn) return;
+    const rows=heroes.filter(h=>!state.enemies.includes(h.id)).map(h=>{
+      let sum=0,games=0;
+      tables.forEach(t=>{const m=t.get(h.id)||{games_played:0,wins:0};
+        games+=m.games_played; sum+=(m.games_played-m.wins+10)/(m.games_played+20)});
+      return {h,games,score:100*sum/tables.length};
+    }).filter(x=>x.games>=10).sort((a,b)=>b.score-a.score).slice(0,7);
+    box.replaceChildren(el('div','sub','Лучшие против выбранных (матчи лиг и про-сцены):'),
+      ...(rows.length?rows.map(x=>row(x.h,x.h.localized_name,x.games+' игр',x.score)):[el('div','msg','Мало данных')]));
+  }catch(e){ if(my===turn) box.replaceChildren(el('div','msg','Не загрузилось, попробуй позже')) }
+}
+
+function counterList(){
+  const picked=state.enemies.map(id=>heroes.find(h=>h.id===id));
+  const options=state.query?found().filter(h=>!state.enemies.includes(h.id)).slice(0,6):[];
+  const result=el('div'); result.id='result';
+  $('#list').replaceChildren(
+    ...picked.map(h=>row(h,h.localized_name,'враг · нажми, чтобы убрать',null,()=>{
+      state.enemies=state.enemies.filter(i=>i!==h.id);turn++;counterList()})),
+    ...options.map(h=>row(h,'+ '+h.localized_name,'добавить во враги',null,()=>{
+      if(state.enemies.length<5) state.enemies.push(h.id);
+      state.query='';render()})),
+    result);
+  if(!picked.length&&!options.length) result.append(el('div','msg','Впиши имя вражеского героя (до 5)'));
+  if(!options.length) showCounters();
+}
+
+function heroList(){
+  const h=state.hero;
+  if(!h) return $('#list').replaceChildren(...found().map(x=>
+    row(x,x.localized_name,x.roles.join(', '),null,()=>{state.hero=x;heroList();scrollTo(0,0)})));
+  const back=el('button','chip','← Назад'); back.onclick=()=>{state.hero=null;heroList()};
+  back.style.marginBottom='10px';
+  const big=el('img','big'); big.src=img(h); big.alt='';
+  $('#list').replaceChildren(back,big,...RANKS.map((r,i)=>{
+    const p=h[(i+1)+'_pick']||0, d=el('div','row'), n=el('div','name',r[0].toUpperCase()+r.slice(1));
+    n.append(el('small','',p+' игр')); d.append(n);
+    const wr=p?100*(h[(i+1)+'_win']||0)/p:null;
+    d.append(el('div','wr '+(p?color(wr):''),p?wr.toFixed(1)+'%':'—'));
+    return d;
+  }));
+}
+
+function render(){
+  if(!heroes.length) return;
+  turn++;
+  const top=$('#top'); top.replaceChildren();
+  if(state.tab==='meta'){
+    top.append(chips(['all',...RANKS,'pro'],state.rank,v=>state.rank=v));
+    showRanking(ranking(state.rank).slice(0,15));
+  }else if(state.tab==='pick'){
+    const rank=state.rank==='pro'?'all':state.rank;
+    top.append(chips(['all',...RANKS],rank,v=>state.rank=v),chips(ROLES,state.role,v=>state.role=v));
+    showRanking(ranking(rank).filter(x=>x.h.roles.includes(state.role)).slice(0,7));
+  }else if(state.tab==='counter'){
+    top.append(search('Вражеский герой, напр. pudge',counterList));
+    counterList();
+  }else{
+    top.append(search('Найти героя',()=>{state.hero=null;heroList()}));
+    heroList();
+  }
+}
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  Object.assign(state,{tab:b.dataset.tab,query:'',hero:null});
+  render(); scrollTo(0,0);
+});
+
+async function load(){
+  try{
+    const r=await fetch(API+'/heroStats'); if(!r.ok) throw 0;
+    heroes=await r.json(); render();
+  }catch(e){
+    const b=el('button','chip on','Повторить'); b.onclick=load;
+    message('Не удалось загрузить статистику. '); $('#list').firstChild.append(el('br'),b);
+  }
+}
+load();
+</script>
+</body>
+</html>
