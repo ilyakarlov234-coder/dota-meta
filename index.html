@@ -29,6 +29,11 @@ nav{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-b
 nav button{flex:1;background:none;border:0;color:var(--mute);font:inherit;font-size:12px;padding:8px 0;border-radius:14px}
 nav button.on{background:var(--line);color:#fff}
 nav span{display:block;font-size:20px}
+h3{margin:18px 0 10px;font-size:17px}
+.tip{margin:10px 0 6px;font-size:14px}
+.items{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.item{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:5px 10px 5px 5px;font-size:13px}
+.item img{width:36px;height:27px;object-fit:cover;border-radius:7px}
 </style>
 </head>
 <body>
@@ -40,6 +45,7 @@ nav span{display:block;font-size:20px}
   <button data-tab="meta" class="on"><span>🔥</span>Мета</button>
   <button data-tab="pick"><span>🎯</span>Пик</button>
   <button data-tab="counter"><span>⚔️</span>Контрпик</button>
+  <button data-tab="build"><span>🛡️</span>Сборка</button>
   <button data-tab="hero"><span>🔍</span>Герои</button>
 </nav>
 <script>
@@ -151,6 +157,111 @@ function heroList(){
   }));
 }
 
+// ---- сборки ----
+// Подсказки составлены вручную; после патчей их стоит перепроверять.
+const THREATS=[
+  {why:'уходит в невидимость',heroes:['Riki','Bounty Hunter','Clinkz','Weaver','Nyx Assassin'],items:['dust','ward_sentry','gem']},
+  {why:'уклоняется от атак',heroes:['Phantom Assassin','Windranger'],items:['monkey_king_bar']},
+  {why:'много лечится',heroes:['Huskar','Alchemist','Necrophos','Morphling','Lifestealer','Dazzle','Io'],items:['spirit_vessel','shivas_guard']},
+  {why:'сильный магический урон',heroes:['Lina','Lion','Zeus','Leshrac','Skywrath Mage','Tinker','Queen of Pain'],items:['black_king_bar','pipe','glimmer_cape']},
+  {why:'сильный физический урон',heroes:['Phantom Assassin','Sven','Drow Ranger','Troll Warlord','Ursa','Juggernaut'],items:['ghost','heavens_halberd','assault']},
+  {why:'зависит от пассивок',heroes:['Bristleback','Phantom Assassin','Spectre','Huskar'],items:['silver_edge']},
+  {why:'опасная способность по одной цели',heroes:['Lion','Doom','Legion Commander','Bane'],items:['sphere','lotus_orb']}
+];
+const ENEMY_ITEMS={
+  black_king_bar:{tip:'Выжди, пока БКБ закончится, и держи дистанцию.',items:['force_staff','ghost']},
+  butterfly:{tip:'Нужна точность против уклонения.',items:['monkey_king_bar']},
+  ghost:{tip:'Можно развеять.',items:['nullifier']},
+  glimmer_cape:{tip:'Подсветить или развеять.',items:['dust','nullifier']},
+  invis_sword:{tip:'Нужен обзор невидимости.',items:['dust','ward_sentry']},
+  heart:{tip:'Режь лечение и регенерацию.',items:['spirit_vessel','shivas_guard']},
+  satanic:{tip:'Режь лечение, контроль во время активации.',items:['spirit_vessel','shivas_guard','sheepstick']},
+  blade_mail:{tip:'Не бей, пока активен возврат урона, или включи БКБ.',items:['black_king_bar']},
+  sphere:{tip:'Сначала сбей щит дешёвой способностью или предметом.',items:[]}
+};
+const PHASES=[['start_game_items','Старт'],['early_game_items','До 10 минуты'],['mid_game_items','10–25 минут'],['late_game_items','После 25 минуты']];
+let items=null, popularity={};
+const buildState={my:null,mine:'',foe:'',enemyItems:[]};
+
+async function getJSON(path){const r=await fetch(API+path); if(!r.ok) throw 0; return r.json()}
+
+function itemTag(key,note){
+  const it=items[key]; if(!it) return null;
+  const d=el('div','item'), i=el('img'); i.src=it.img.startsWith('http')?it.img:CDN+it.img; i.alt='';
+  d.append(i,el('span','',it.dname+(note?' · '+note:'')));
+  return d;
+}
+function itemBox(list){const b=el('div','items');b.append(...list.filter(Boolean));return b}
+
+function picker(placeholder,field,exclude,onpick){
+  const wrap=el('div'), input=el('input'), options=el('div');
+  input.placeholder=placeholder; input.value=buildState[field];
+  const update=()=>{
+    buildState[field]=input.value;
+    const q=input.value.toLowerCase();
+    options.replaceChildren(...(q?heroes.filter(h=>h.localized_name.toLowerCase().includes(q)&&!exclude.includes(h.id)).slice(0,5):[])
+      .map(h=>row(h,'+ '+h.localized_name,'выбрать',null,()=>{buildState[field]='';onpick(h);render()})));
+  };
+  input.oninput=update; update(); wrap.append(input,options); return wrap;
+}
+
+async function buildTab(){
+  const my=++turn;
+  if(!items){
+    message('Загружаю предметы…');
+    try{items=await getJSON('/constants/items')}
+    catch(e){if(my===turn) message('Предметы не загрузились, открой вкладку ещё раз');return}
+    if(my!==turn) return;
+  }
+  const out=[], hero=buildState.my;
+  const foes=state.enemies.map(id=>heroes.find(h=>h.id===id));
+
+  out.push(el('h3','','Твой герой'));
+  if(hero) out.push(row(hero,hero.localized_name,'нажми, чтобы сменить',null,()=>{buildState.my=null;render()}));
+  else out.push(picker('Кем играешь?','mine',[],h=>buildState.my=h));
+
+  out.push(el('h3','','Враги'));
+  foes.forEach(h=>out.push(row(h,h.localized_name,'нажми, чтобы убрать',null,()=>{
+    state.enemies=state.enemies.filter(i=>i!==h.id);render()})));
+  if(foes.length<5) out.push(picker('Добавить врага','foe',state.enemies,h=>state.enemies.push(h.id)));
+
+  const tips=[];
+  THREATS.forEach(t=>{
+    const who=foes.filter(h=>t.heroes.includes(h.localized_name)).map(h=>h.localized_name);
+    if(who.length) tips.push(el('div','tip',who.join(', ')+': '+t.why),itemBox(t.items.map(k=>itemTag(k))));
+  });
+  if(foes.length) out.push(el('h3','','Против их пика'),
+    ...(tips.length?tips:[el('div','sub','Для этих героев особых подсказок нет.')]));
+
+  out.push(el('h3','','Что купил враг?'));
+  const chipsBox=el('div','chips');
+  Object.keys(ENEMY_ITEMS).filter(k=>items[k]).forEach(k=>{
+    const on=buildState.enemyItems.includes(k), b=el('button','chip'+(on?' on':''),items[k].dname);
+    b.onclick=()=>{buildState.enemyItems=on?buildState.enemyItems.filter(x=>x!==k):[...buildState.enemyItems,k];render()};
+    chipsBox.append(b);
+  });
+  out.push(chipsBox);
+  buildState.enemyItems.forEach(k=>out.push(el('div','tip',items[k].dname+': '+ENEMY_ITEMS[k].tip),
+    itemBox(ENEMY_ITEMS[k].items.map(x=>itemTag(x)))));
+
+  const popular=el('div'); out.push(popular);
+  $('#list').replaceChildren(...out);
+  if(!hero) return;
+  popular.replaceChildren(el('div','msg','Загружаю сборку…'));
+  try{
+    popularity[hero.id]=popularity[hero.id]||await getJSON(`/heroes/${hero.id}/itemPopularity`);
+    if(my!==turn) return;
+    const byId={}; Object.entries(items).forEach(([k,v])=>byId[v.id]=k);
+    const parts=[el('h3','','Что часто берут на '+hero.localized_name),
+      el('div','sub','Число покупок, в основном в про-матчах. Это не винрейт.')];
+    PHASES.forEach(([key,title])=>{
+      const top=Object.entries(popularity[hero.id][key]||{}).sort((a,b)=>b[1]-a[1]).slice(0,6);
+      parts.push(el('div','tip',title),itemBox(top.map(([id,n])=>itemTag(byId[id],n))));
+    });
+    popular.replaceChildren(...parts);
+  }catch(e){if(my===turn) popular.replaceChildren(el('div','msg','Сборка не загрузилась, попробуй позже'))}
+}
+
 function render(){
   if(!heroes.length) return;
   turn++;
@@ -162,6 +273,8 @@ function render(){
     const rank=state.rank==='pro'?'all':state.rank;
     top.append(chips(['all',...RANKS],rank,v=>state.rank=v),chips(ROLES,state.role,v=>state.role=v));
     showRanking(ranking(rank).filter(x=>x.h.roles.includes(state.role)).slice(0,7));
+  }else if(state.tab==='build'){
+    buildTab();
   }else if(state.tab==='counter'){
     top.append(search('Вражеский герой, напр. pudge',counterList));
     counterList();
