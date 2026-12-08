@@ -3,55 +3,70 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>Dota Meta</title>
+<title>Мета Арена</title>
 <script async src="https://telegram.org/js/telegram-web-app.js" onload="Telegram.WebApp.ready();Telegram.WebApp.expand()"></script>
 <style>
-:root{--bg:#0b0d17;--card:#171a2b;--line:#272b45;--text:#eef0ff;--mute:#8b90b3;--a:#ff4d6d;--b:#8b5cf6}
+:root{--bg:#07080d;--card:#11141f;--line:#2a3047;--text:#f2f3fa;--mute:#8990ad;--a:#ff3b3b;--b:#ffb52e;--c:#29e7ff}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-body{background:radial-gradient(circle at 20% 0,#2a1648,var(--bg) 55%) fixed;color:var(--text);font:15px -apple-system,system-ui,sans-serif;padding:16px 14px calc(90px + env(safe-area-inset-bottom))}
-h1{font-size:28px;font-weight:800;background:linear-gradient(90deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent}
-.sub{color:var(--mute);margin:2px 0 14px;font-size:13px}
-.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px}
-.chip{flex:none;border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:99px;padding:8px 14px;font:inherit;font-size:13px;text-transform:capitalize}
-.chip.on{background:linear-gradient(90deg,var(--a),var(--b));border-color:transparent;color:#fff;font-weight:700}
-input{width:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;color:var(--text);padding:12px 14px;font-size:16px;margin-bottom:10px;outline:none}
-input:focus{border-color:var(--b)}
-.row{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 12px 8px 8px;margin-bottom:8px;animation:in .25s ease both}
-@keyframes in{from{opacity:0;transform:translateY(8px)}}
-.row img{width:68px;height:40px;object-fit:cover;border-radius:10px}
-.name{flex:1;min-width:0;font-weight:700}
+body{background:var(--bg);color:var(--text);font:15px -apple-system,system-ui,sans-serif;padding:14px 14px calc(100px + env(safe-area-inset-bottom))}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(circle at 0 0,rgba(255,59,59,.28),transparent 45%),radial-gradient(circle at 100% 100%,rgba(41,231,255,.16),transparent 45%),repeating-linear-gradient(45deg,transparent 0 22px,rgba(255,255,255,.018) 22px 23px)}
+header{display:flex;align-items:center;gap:12px;padding:12px;margin-bottom:14px;border:1px solid var(--line);border-left:4px solid var(--a);background:linear-gradient(110deg,rgba(255,59,59,.18),var(--card) 60%);clip-path:polygon(0 0,100% 0,100% 70%,95% 100%,0 100%)}
+header svg{width:44px;height:44px;flex:none;filter:drop-shadow(0 0 8px var(--a))}
+h1{font-size:24px;font-weight:900;font-style:italic;text-transform:uppercase;letter-spacing:1px}
+h1 b{color:var(--b);text-shadow:0 0 12px rgba(255,181,46,.7)}
+.sub{color:var(--mute);margin:2px 0 8px;font-size:12px}
+header .sub{margin:0}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:10px}
+.chip{flex:none;border:0;background:var(--line);color:var(--text);padding:9px 16px;font:inherit;font-size:12px;font-weight:700;text-transform:uppercase;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+.chip.on{background:linear-gradient(90deg,var(--a),var(--b));color:#14060a}
+input{width:100%;background:var(--card);border:1px solid var(--line);border-bottom:2px solid var(--c);color:var(--text);padding:12px 14px;font-size:16px;margin-bottom:10px;outline:none;border-radius:4px}
+input:focus{box-shadow:0 0 14px rgba(41,231,255,.35)}
+.row{position:relative;display:flex;align-items:center;gap:11px;background:linear-gradient(100deg,#1a1f30,var(--card));border:1px solid var(--line);padding:8px 12px 10px 8px;margin-bottom:8px;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);animation:in .3s ease both}
+.row:active{transform:scale(.98)}
+.row:nth-child(1) .wr{text-shadow:0 0 10px currentColor}
+@keyframes in{from{opacity:0;transform:translateX(-14px)}}
+.row img{width:68px;height:40px;object-fit:cover;border:1px solid var(--line)}
+.name{flex:1;min-width:0;font-weight:800}
 .name small{display:block;color:var(--mute);font-weight:400;font-size:12px}
-.wr{font-weight:800;font-size:16px}
+.wr{font-weight:900;font-size:16px;font-style:italic}
+.tier{width:24px;height:26px;display:grid;place-items:center;font-weight:900;font-size:12px;color:#0b0c12;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.tS{background:var(--b)}.tA{background:#34e39a}.tB{background:var(--c)}.tC{background:#7c829c}
+.bar{position:absolute;left:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--a),var(--b))}
 .g{color:#34e39a}.y{color:#ffd24d}.r{color:#ff5c72}
-.big{width:100%;border-radius:18px;margin-bottom:10px}
+.big{width:100%;margin-bottom:10px;border:2px solid var(--b);box-shadow:0 0 22px rgba(255,181,46,.35)}
 .msg{color:var(--mute);text-align:center;padding:30px 10px}
-nav{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;background:rgba(23,26,43,.92);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:20px;padding:6px}
-nav button{flex:1;background:none;border:0;color:var(--mute);font:inherit;font-size:12px;padding:8px 0;border-radius:14px}
-nav button.on{background:var(--line);color:#fff}
-nav span{display:block;font-size:20px}
-h3{margin:18px 0 10px;font-size:17px}
+h3{margin:18px 0 10px;font-size:14px;text-transform:uppercase;letter-spacing:1px;border-left:4px solid var(--b);padding-left:8px}
 .tip{margin:10px 0 6px;font-size:14px}
 .items{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
-.item{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:5px 10px 5px 5px;font-size:13px}
-.item img{width:36px;height:27px;object-fit:cover;border-radius:7px}
+.item{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-bottom:2px solid var(--b);padding:5px 10px 5px 5px;font-size:13px}
+.item img{width:36px;height:27px;object-fit:cover}
+nav{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;background:rgba(14,16,26,.95);border:1px solid var(--line);border-top:2px solid var(--a);padding:5px}
+nav button{flex:1;background:none;border:0;color:var(--mute);font:inherit;font-size:10px;font-weight:700;text-transform:uppercase;padding:7px 0}
+nav button.on{color:var(--b);background:linear-gradient(180deg,rgba(255,59,59,.25),transparent)}
+nav svg{display:block;width:24px;height:24px;margin:0 auto 3px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav button.on svg{filter:drop-shadow(0 0 5px var(--b))}
 </style>
 </head>
 <body>
-<h1>Dota Meta</h1>
-<div class="sub">Статистика OpenDota</div>
+<header>
+  <svg viewBox="0 0 48 48"><path d="M24 3l18 8v13c0 11-8 18-18 21C14 42 6 35 6 24V11z" fill="#1a1f30" stroke="#ff3b3b" stroke-width="3"/><path d="M27 10L15 27h8l-2 11 12-17h-8z" fill="#ffb52e"/></svg>
+  <div><h1>Мета <b>Арена</b></h1><div class="sub">Выбери и победи · данные OpenDota</div></div>
+</header>
 <div id="top"></div>
 <div id="list"><div class="msg">Загружаю героев…</div></div>
 <nav>
-  <button data-tab="meta" class="on"><span>🔥</span>Мета</button>
-  <button data-tab="pick"><span>🎯</span>Пик</button>
-  <button data-tab="counter"><span>⚔️</span>Контрпик</button>
-  <button data-tab="build"><span>🛡️</span>Сборка</button>
-  <button data-tab="hero"><span>🔍</span>Герои</button>
+  <button data-tab="meta" class="on"><svg viewBox="0 0 24 24"><path d="M3 19l-1-12 6 5 4-8 4 8 6-5-1 12z"/></svg>Мета</button>
+  <button data-tab="pick"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></svg>Драфт</button>
+  <button data-tab="counter"><svg viewBox="0 0 24 24"><path d="M4 4l13 13M20 4L7 17M14 20l6-6M4 14l6 6"/></svg>Контра</button>
+  <button data-tab="build"><svg viewBox="0 0 24 24"><path d="M7 8V6a5 5 0 0110 0v2M4 8h16l-1 13H5zM9 13h6"/></svg>Арсенал</button>
+  <button data-tab="hero"><svg viewBox="0 0 24 24"><path d="M5 21v-9a7 7 0 0114 0v9l-4-2v-5H9v5zM12 5V2"/></svg>Герои</button>
 </nav>
 <script>
 const API='https://api.opendota.com/api', CDN='https://cdn.cloudflare.steamstatic.com';
 const RANKS=['herald','guardian','crusader','archon','legend','ancient','divine','immortal'];
 const ROLES=['Carry','Support','Nuker','Disabler','Initiator','Durable','Escape','Pusher'];
+const RU={all:'Все',pro:'Про-сцена',herald:'Рекрут',guardian:'Страж',crusader:'Рыцарь',archon:'Герой',legend:'Легенда',ancient:'Властелин',divine:'Божество',immortal:'Титан',
+  Carry:'Керри',Support:'Поддержка',Nuker:'Быстрый урон',Disabler:'Контроль',Initiator:'Инициатор',Durable:'Стойкий',Escape:'Побег',Pusher:'Осада'};
 const $=s=>document.querySelector(s);
 const state={tab:'meta',rank:'all',role:'Carry',enemies:[],query:'',hero:null};
 const matchups={};
@@ -74,14 +89,18 @@ function row(h,title,note,value,onclick){
   const d=el('div','row'), i=el('img'), n=el('div','name',title);
   i.src=img(h); i.alt=''; i.loading='lazy';
   n.append(el('small','',note)); d.append(i,n);
-  if(value!=null) d.append(el('div','wr '+color(value),value.toFixed(1)+'%'));
+  if(value!=null){
+    const tier=value>=53?'S':value>=51?'A':value>=49?'B':'C';
+    const bar=el('div','bar'); bar.style.width=Math.min(100,Math.max(0,value))+'%';
+    d.append(el('div','tier t'+tier,tier),el('div','wr '+color(value),value.toFixed(1)+'%'),bar);
+  }
   if(onclick) d.onclick=onclick;
   return d;
 }
 
 function chips(items,current,onpick){
   const box=el('div','chips');
-  items.forEach(v=>{const b=el('button','chip'+(v===current?' on':''),v==='all'?'все':v);
+  items.forEach(v=>{const b=el('button','chip'+(v===current?' on':''),RU[v]||v);
     b.onclick=()=>{onpick(v);render()};box.append(b)});
   return box;
 }
@@ -144,12 +163,12 @@ function counterList(){
 function heroList(){
   const h=state.hero;
   if(!h) return $('#list').replaceChildren(...found().map(x=>
-    row(x,x.localized_name,x.roles.join(', '),null,()=>{state.hero=x;heroList();scrollTo(0,0)})));
+    row(x,x.localized_name,x.roles.map(r=>RU[r]||r).join(', '),null,()=>{state.hero=x;heroList();scrollTo(0,0)})));
   const back=el('button','chip','← Назад'); back.onclick=()=>{state.hero=null;heroList()};
   back.style.marginBottom='10px';
   const big=el('img','big'); big.src=img(h); big.alt='';
   $('#list').replaceChildren(back,big,...RANKS.map((r,i)=>{
-    const p=h[(i+1)+'_pick']||0, d=el('div','row'), n=el('div','name',r[0].toUpperCase()+r.slice(1));
+    const p=h[(i+1)+'_pick']||0, d=el('div','row'), n=el('div','name',RU[r]);
     n.append(el('small','',p+' игр')); d.append(n);
     const wr=p?100*(h[(i+1)+'_win']||0)/p:null;
     d.append(el('div','wr '+(p?color(wr):''),p?wr.toFixed(1)+'%':'—'));
